@@ -471,3 +471,145 @@ export async function eliminarElemento(
     }
   }
 }
+
+// ⋆˙⟡ editar título, descripción y fecha de vencimiento de la tarjeta (issue #21)
+export async function actualizarDetalleTarjeta(
+	_prevState: Resultado,
+	formData: FormData
+): Promise<Resultado> {
+	const idTablero = String(formData.get('id_tablero') ?? '')
+	const idTarjeta = String(formData.get('id_tarjeta') ?? '')
+	const titulo = String(formData.get('titulo') ?? '').trim()
+	const descripcion = String(formData.get('descripcion') ?? '').trim()
+	const fechaVencimiento = String(formData.get('fecha_vencimiento') ?? '').trim()
+
+	if (!idTablero || !idTarjeta || !titulo) {
+		return { ok: false, mensaje: 'El título es obligatorio.' }
+	}
+
+	try {
+		const supabase = await verificarTarjeta(idTablero, idTarjeta)
+
+		const { error } = await supabase
+			.from('tarjeta')
+			.update({
+				titulo,
+				descripcion: descripcion || null,
+				fecha_vencimiento: fechaVencimiento || null
+			})
+			.eq('id_tarjeta', idTarjeta)
+
+		if (error) throw error
+
+		revalidatePath(`/tableros/${idTablero}`)
+		revalidatePath(`/tableros/${idTablero}/tarjetas/${idTarjeta}`)
+
+		return { ok: true, mensaje: 'Cambios guardados correctamente.' }
+	} catch (error) {
+		console.error(error)
+		return { ok: false, mensaje: 'No se pudo actualizar la tarjeta.' }
+	}
+}
+
+// .✦ ݁˖ listar comentarios de la tarjeta con nombre del autor (issue #23)
+export async function listarComentarios(idTarjeta: string) {
+	const supabase = await createClient()
+	const { data: { user } } = await supabase.auth.getUser()
+
+	if (!user) throw new Error('Debes iniciar sesión.')
+
+	const { data: comentarios, error } = await supabase
+		.from('comentario')
+		.select('id_comentario, id_usuario, contenido, fecha_publicacion')
+		.eq('id_tarjeta', idTarjeta)
+		.order('fecha_publicacion', { ascending: false })
+
+	if (error) throw error
+	if (!comentarios || comentarios.length === 0) return []
+
+	const ids = [...new Set(comentarios.map((c) => c.id_usuario))]
+	const { data: usuarios } = await supabase
+		.from('usuario')
+		.select('id_usuario, nombre, correo')
+		.in('id_usuario', ids)
+
+	const mapaUsuarios = new Map(
+		(usuarios ?? []).map((u) => [u.id_usuario, u])
+	)
+
+	return comentarios.map((c) => {
+		const autor = mapaUsuarios.get(c.id_usuario)
+		return {
+			...c,
+			autor_nombre: autor?.nombre ?? autor?.correo ?? 'Usuario'
+		}
+	})
+}
+
+// ✮⋆˙ crear comentario en la tarjeta (issue #23)
+export async function crearComentario(
+	_prevState: Resultado,
+	formData: FormData
+): Promise<Resultado> {
+	const idTablero = String(formData.get('id_tablero') ?? '')
+	const idTarjeta = String(formData.get('id_tarjeta') ?? '')
+	const contenido = String(formData.get('contenido') ?? '').trim()
+
+	if (!idTablero || !idTarjeta || !contenido) {
+		return { ok: false, mensaje: 'Escribe un comentario antes de enviar.' }
+	}
+
+	try {
+		const supabase = await verificarTarjeta(idTablero, idTarjeta)
+		const { data: { user } } = await supabase.auth.getUser()
+
+		if (!user) throw new Error('Sesión no válida.')
+
+		const { error } = await supabase
+			.from('comentario')
+			.insert({
+				id_tarjeta: idTarjeta,
+				id_usuario: user.id,
+				contenido
+			})
+
+		if (error) throw error
+
+		revalidatePath(`/tableros/${idTablero}/tarjetas/${idTarjeta}`)
+		return { ok: true, mensaje: 'Comentario publicado.' }
+	} catch (error) {
+		console.error(error)
+		return { ok: false, mensaje: 'No se pudo publicar el comentario.' }
+	}
+}
+
+// ⋆˙⟡ eliminar comentario propio o como administrador
+export async function eliminarComentario(
+	_prevState: Resultado,
+	formData: FormData
+): Promise<Resultado> {
+	const idTablero = String(formData.get('id_tablero') ?? '')
+	const idTarjeta = String(formData.get('id_tarjeta') ?? '')
+	const idComentario = String(formData.get('id_comentario') ?? '')
+
+	if (!idTablero || !idTarjeta || !idComentario) {
+		return { ok: false, mensaje: 'Datos incompletos.' }
+	}
+
+	try {
+		const supabase = await createClient()
+		const { error } = await supabase
+			.from('comentario')
+			.delete()
+			.eq('id_comentario', idComentario)
+			.eq('id_tarjeta', idTarjeta)
+
+		if (error) throw error
+
+		revalidatePath(`/tableros/${idTablero}/tarjetas/${idTarjeta}`)
+		return { ok: true, mensaje: 'Comentario eliminado.' }
+	} catch (error) {
+		console.error(error)
+		return { ok: false, mensaje: 'No se pudo eliminar el comentario.' }
+	}
+}
