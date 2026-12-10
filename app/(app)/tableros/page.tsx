@@ -1,31 +1,90 @@
-// app/(app)/tableros/page.tsx
+
 import { createClient } from '@/utils/supabase/server'
+import { listarTableros } from './actions'
+import Link from 'next/link'
 
-export default async function Tableros() {
+import {
+  FormularioCrear,
+  FormularioRenombrar,
+  FormularioArchivar
+} from './formularios'
+
+export default async function TablerosPage() {
   const supabase = await createClient()
-  const { data: tableros, error } = await supabase
-    .from('tablero')
-    .select('id_tablero, nombre, estado, creado_en')
-    .eq('estado', 'activo')
-    .order('creado_en', { ascending: false })
+  const tableros = await listarTableros()
 
-  if (error) return <p className="text-red-600">Error: {error.message}</p>
+  const tablerosConRol = await Promise.all(
+    tableros.map(async (tablero) => {
+      const { data: rol, error } = await supabase
+        .rpc('board_role', {
+          p_board_id: tablero.id_tablero
+        })
+
+      return {
+        ...tablero,
+        rol: error ? null : rol
+      }
+    })
+  )
 
   return (
-    <section>
-      <h1 className="mb-3 text-lg font-semibold">Mis tableros</h1>
-      {tableros && tableros.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {tableros.map((t) => (
-            <li key={t.id_tablero} className="border p-3 rounded">
-              <span className="font-medium">{t.nombre}</span>
-              <span className="ml-2 text-xs text-slate-500">{t.estado}</span>
-            </li>
+    <main className="mx-auto max-w-5xl space-y-8 p-6">
+      <h1 className="text-3xl font-bold">
+        Mis tableros
+      </h1>
+
+      <section className="space-y-4 rounded-lg border p-5">
+        <h2 className="text-xl font-semibold">
+          Crear nuevo tablero
+        </h2>
+
+        <FormularioCrear />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold">
+          Tableros activos
+        </h2>
+
+        {tablerosConRol.length === 0 && (
+          <p>No tienes tableros activos.</p>
+        )}
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {tablerosConRol.map((tablero) => (
+            <article
+              key={tablero.id_tablero}
+              className="space-y-4 rounded-lg border p-5"
+            >
+              <h3 className="text-lg font-bold">
+                <Link
+                  href={`/tableros/${tablero.id_tablero}`}
+                  className="hover:underline text-blue-600"
+                >
+                  {tablero.nombre}
+                </Link>
+              </h3>
+
+              <p className="text-sm text-gray-500">
+                Rol: {tablero.rol ?? 'No disponible'}
+              </p>
+
+              {tablero.rol === 'administrador' && (
+                <div className="space-y-4 border-t pt-4">
+                  <FormularioRenombrar
+                    id={tablero.id_tablero}
+                    nombre={tablero.nombre}
+                  />
+
+                  <FormularioArchivar
+                    id={tablero.id_tablero}
+                  />
+                </div>
+              )}
+            </article>
           ))}
-        </ul>
-      ) : (
-        <p className="text-slate-500">Aún no perteneces a ningún tablero activo.</p>
-      )}
-    </section>
+        </div>
+      </section>
+    </main>
   )
 }
