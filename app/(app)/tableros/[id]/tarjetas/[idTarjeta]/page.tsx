@@ -1,244 +1,224 @@
-
 import Link from 'next/link'
 import { connection } from 'next/server'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
-
 import { listarEtiquetas } from '../../etiquetas/actions'
-
 import {
   listarEtiquetasTarjeta,
-  listarElementos
+  listarElementos,
+  listarComentarios
 } from './actions'
-
 import {
+  FormularioDetalleTarjeta,
   FormularioAsociarEtiqueta,
   FormularioDesasociarEtiqueta,
   FormularioCrearElemento,
-  FormulariosElemento
+  FormulariosElemento,
+  SeccionComentarios
 } from './formularios'
 
 export default async function TarjetaPage({
-  params
-}: {
+                                            params
+                                          }: {
   params: Promise<{
     id: string
     idTarjeta: string
   }>
 }) {
-
   await connection()
 
   const { id, idTarjeta } = await params
-
   const supabase = await createClient()
 
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+
   const { data: tablero } = await supabase
-    .from('tablero')
-    .select('id_tablero')
-    .eq('id_tablero', id)
-    .eq('estado', 'activo')
-    .maybeSingle()
+      .from('tablero')
+      .select('id_tablero, nombre')
+      .eq('id_tablero', id)
+      .eq('estado', 'activo')
+      .maybeSingle()
 
   if (!tablero) notFound()
 
   const { data: tarjeta, error } = await supabase
-    .from('tarjeta')
-    .select('*')
-    .eq('id_tarjeta', idTarjeta)
-    .eq('estado_archivo', false)
-    .maybeSingle()
+      .from('tarjeta')
+      .select('*')
+      .eq('id_tarjeta', idTarjeta)
+      .eq('estado_archivo', false)
+      .maybeSingle()
 
-  if (error || !tarjeta) {
-    notFound()
-  }
+  if (error || !tarjeta) notFound()
 
   const { data: lista } = await supabase
-    .from('lista')
-    .select('id_lista, nombre')
-    .eq('id_lista', tarjeta.id_lista)
-    .eq('id_tablero', id)
-    .eq('estado', 'activo')
-    .maybeSingle()
+      .from('lista')
+      .select('id_lista, nombre')
+      .eq('id_lista', tarjeta.id_lista)
+      .eq('id_tablero', id)
+      .eq('estado', 'activo')
+      .maybeSingle()
 
-  if (!lista) {
-    notFound()
-  }
+  if (!lista) notFound()
 
-  const { data: rol } = await supabase.rpc(
-    'board_role',
-    { p_board_id: id }
-  )
+  const { data: rol } = await supabase.rpc('board_role', { p_board_id: id })
+  const esAdmin = rol === 'administrador'
+  const puedeEditar = esAdmin || rol === 'miembro'
 
-  const puedeEditar =
-    rol === 'administrador' || rol === 'miembro'
+  const [etiquetas, asociaciones, elementos, comentarios] = await Promise.all([
+    listarEtiquetas(id),
+    listarEtiquetasTarjeta(idTarjeta),
+    listarElementos(idTarjeta),
+    listarComentarios(idTarjeta)
+  ])
 
-  const etiquetas = await listarEtiquetas(id)
+  const idsAsociados = asociaciones.map((a) => a.id_etiqueta)
+  const etiquetasAsociadas = etiquetas.filter((e) => idsAsociados.includes(e.id_etiqueta))
+  const etiquetasDisponibles = etiquetas.filter((e) => !idsAsociados.includes(e.id_etiqueta))
 
-  const asociaciones = await listarEtiquetasTarjeta(
-    idTarjeta
-  )
-
-  const idsAsociados = asociaciones.map(
-    (asociacion) => asociacion.id_etiqueta
-  )
-
-  const etiquetasAsociadas = etiquetas.filter(
-    (etiqueta) => idsAsociados.includes(etiqueta.id_etiqueta)
-  )
-
-  const etiquetasDisponibles = etiquetas.filter(
-    (etiqueta) => !idsAsociados.includes(etiqueta.id_etiqueta)
-  )
-
-  const elementos = await listarElementos(idTarjeta)
-
-  const completados = elementos.filter(
-    (elemento) => elemento.estado === 'completado'
-  ).length
-
+  const completados = elementos.filter((e) => e.estado === 'completado').length
   const total = elementos.length
+  const progreso = total > 0 ? Math.round((completados / total) * 100) : 0
 
-  const progreso = total > 0
-    ? Math.round((completados / total) * 100)
-    : 0
+  const hoy = new Date().toISOString().split('T')[0]
+  const estaVencida =
+      Boolean(tarjeta.fecha_vencimiento) &&
+      !tarjeta.estado_completado &&
+      tarjeta.fecha_vencimiento < hoy
 
   return (
-    <div className="space-y-6 p-4">
-
-      <Link
-        href={`/tableros/${id}`}
-        className="text-blue-600 underline"
-      >
-        Volver al tablero
-      </Link>
-
-      <h1 className="text-3xl font-bold">
-        {tarjeta.titulo}
-      </h1>
-
-      <p>Lista: {lista.nombre}</p>
-
-      <p>{tarjeta.descripcion}</p>
-
-      <section className="space-y-4 rounded border p-4">
-
-        <h2 className="text-xl font-bold">
-          Etiquetas de la tarjeta
-        </h2>
-
-        {etiquetasAsociadas.length === 0 && (
-          <p>Esta tarjeta no tiene etiquetas.</p>
-        )}
-
-        {etiquetasAsociadas.map((etiqueta) => (
-          <div
-            key={etiqueta.id_etiqueta}
-            className="flex items-center gap-3"
-          >
-
-            <span
-              className="h-5 w-5 rounded-full"
-              style={{ backgroundColor: etiqueta.color }}
-            />
-
-            <span>{etiqueta.nombre}</span>
-
-            {puedeEditar && (
-              <FormularioDesasociarEtiqueta
-                idTablero={id}
-                idTarjeta={idTarjeta}
-                idEtiqueta={etiqueta.id_etiqueta}
-              />
-            )}
-
+      <div className="max-w-3xl mx-auto">
+      {/* ⋆˙⟡ contenedor estilo modal del prototipo avantask */}
+        <div className="rounded-2xl bg-white border border-slate-200 shadow-lg overflow-hidden">
+        {/* cabecera del modal */}
+          <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-100 bg-slate-50/60">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <span>{tablero.nombre}</span>
+              <span>/</span>
+              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-[#4F46E5] font-semibold">
+                {lista.nombre}
+              </span>
+            </div>
+            <h1 className="text-xl font-bold text-slate-900">{tarjeta.titulo}</h1>
           </div>
-        ))}
 
-        {puedeEditar && (
-          <FormularioAsociarEtiqueta
-            idTablero={id}
-            idTarjeta={idTarjeta}
-            etiquetas={etiquetasDisponibles}
-          />
-        )}
-
-      
-      </section>
-
-      {/* CHECKLIST DE LA TARJETA */}
-
-      <section className="space-y-4 rounded border p-4">
-
-        <h2 className="text-xl font-bold">
-          Checklist
-        </h2>
-
-        <p>
-          {completados} de {total} tareas completadas
-          ({progreso}%)
-        </p>
-
-        {/* BARRA DE PROGRESO */}
-
-        <div className="h-3 w-full rounded-full bg-gray-300">
-
-          <div
-            className="h-3 rounded-full bg-green-600"
-            style={{ width: `${progreso}%` }}
-          />
-
+          <Link
+              href={`/tableros/${id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+              title="Cerrar y volver al tablero"
+          >
+            ✕ Volver al tablero
+          </Link>
         </div>
 
-        {/* CREAR ELEMENTOS */}
-
-        {puedeEditar && (
-          <FormularioCrearElemento
-            idTablero={id}
-            idTarjeta={idTarjeta}
-          />
-        )}
-
-        {elementos.length === 0 && (
-          <p>No hay tareas en el checklist.</p>
-        )}
-
-        {/* MOSTRAR ELEMENTOS */}
-
-        {elementos.map((elemento) => (
-
-          <div
-            key={elemento.id_elemento}
-            className="space-y-3 rounded border p-3"
-          >
-
-            <p className={
-              elemento.estado === 'completado'
-                ? 'line-through text-green-600'
-                : ''
-            }>
-              {elemento.descripcion}
-            </p>
-
-            <p className="text-sm">
-              Estado: {elemento.estado}
-            </p>
-
-            {puedeEditar && (
-              <FormulariosElemento
+        <div className="p-6 space-y-7">
+          {/* .✦ ݁˖ edición de título, fecha de vencimiento y descripción */}
+          <section>
+            <FormularioDetalleTarjeta
                 idTablero={id}
                 idTarjeta={idTarjeta}
-                elemento={elemento}
+                titulo={tarjeta.titulo}
+                descripcion={tarjeta.descripcion}
+                fechaVencimiento={tarjeta.fecha_vencimiento}
+                estaVencida={estaVencida}
+                puedeEditar={puedeEditar}
+            />
+          </section>
+
+          {/* ✮⋆˙ etiquetas */}
+          <section className="pt-5 border-t border-slate-100 space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Etiquetas
+            </h2>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {etiquetasAsociadas.length === 0 && (
+                  <span className="text-xs text-slate-400">Sin etiquetas asignadas</span>
+              )}
+
+              {etiquetasAsociadas.map((etiqueta) => (
+                  <span
+                      key={etiqueta.id_etiqueta}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-white shadow-2xs"
+                      style={{ backgroundColor: etiqueta.color }}
+                  >
+                  {etiqueta.nombre}
+                    {puedeEditar && (
+                        <FormularioDesasociarEtiqueta
+                            idTablero={id}
+                            idTarjeta={idTarjeta}
+                            idEtiqueta={etiqueta.id_etiqueta}
+                        />
+                    )}
+                </span>
+              ))}
+            </div>
+
+            {puedeEditar && etiquetasDisponibles.length > 0 && (
+                <FormularioAsociarEtiqueta
+                    idTablero={id}
+                    idTarjeta={idTarjeta}
+                    etiquetas={etiquetasDisponibles}
+                />
+            )}
+          </section>
+
+          {/* ⋆˙⟡ checklist con barra de progreso */}
+          <section className="pt-5 border-t border-slate-100 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Lista de verificación
+              </h2>
+              <span className="text-xs font-bold text-[#4F46E5]">
+                {completados}/{total} ({progreso}%)
+              </span>
+            </div>
+
+            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div
+                  className="h-full rounded-full bg-[#4F46E5] transition-all duration-300"
+                  style={{ width: `${progreso}%` }}
               />
+            </div>
+
+            {puedeEditar && (
+                <FormularioCrearElemento idTablero={id} idTarjeta={idTarjeta} />
             )}
 
-          </div>
+            <div className="space-y-2 pt-1">
+              {elementos.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic">No hay tareas en el checklist.</p>
+              ) : (
+                  elementos.map((elemento) => (
+                      <FormulariosElemento
+                          key={elemento.id_elemento}
+                          idTablero={id}
+                          idTarjeta={idTarjeta}
+                          elemento={elemento}
+                          puedeEditar={puedeEditar}
+                      />
+                  ))
+              )}
+            </div>
+          </section>
 
-        ))}
-
-      </section>
-
+          {/* .✦ ݁˖ comentarios */}
+          <section className="pt-5 border-t border-slate-100 space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Comentarios ({comentarios.length})
+            </h2>
+            <SeccionComentarios
+                idTablero={id}
+                idTarjeta={idTarjeta}
+                comentarios={comentarios}
+                puedeEditar={puedeEditar}
+                idUsuarioActual={user.id}
+                esAdmin={esAdmin}
+            />
+          </section>
+        </div>
+      </div>
     </div>
   )
 }
-
