@@ -3,8 +3,10 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/server'
 import { cerrarSesion } from '@/app/(auth)/actions'
+import { connection } from 'next/server'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  await connection()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()   // ✅ autoridad: verifica firma
   if (!user) redirect('/login')                              // doble red junto al proxy
