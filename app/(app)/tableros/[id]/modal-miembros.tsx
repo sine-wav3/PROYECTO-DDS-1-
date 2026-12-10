@@ -4,7 +4,11 @@ import React, { useActionState, useState } from 'react'
 import { Modal } from '@/app/components/ui/modal'
 import { Button } from '@/app/components/ui/button'
 import { Input } from '@/app/components/ui/input'
-import { invitarMiembro, cambiarRolMiembro, quitarMiembro } from './actions'
+import {
+  invitarMiembro,
+  cambiarRolMiembro,
+  quitarMiembro,
+} from '../_acciones/miembros'
 
 export type MiembroInfo = {
 	id_usuario: string
