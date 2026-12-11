@@ -8,6 +8,7 @@ import { ModalMiembros } from './modal-miembros'
 import { ModalCrearLista } from './formularios'
 import TableroKanban from './tablero-kanban'
 import { EmptyState } from '@/app/components/ui/empty-state'
+import { listarEtiquetas } from './etiquetas/actions'
 
 export default async function TableroPage({
   params,
@@ -46,9 +47,10 @@ export default async function TableroPage({
   const puedeEditar = rol === 'administrador' || rol === 'miembro'
 
   // Consultar listas y miembros
-  const [listas, miembros] = await Promise.all([
+  const [listas, miembros, etiquetas] = await Promise.all([
     listarListas(id),
     listarMiembros(id),
+    listarEtiquetas(id),
   ])
 
   // Consultar tarjetas de las listas activas
@@ -58,9 +60,28 @@ export default async function TableroPage({
     listasIds.length > 0
       ? await supabase
           .from('tarjeta')
-          .select(
-            'id_tarjeta, id_lista, titulo, descripcion, fecha_vencimiento, posicion, estado_completado'
-          )
+          .select(`
+            id_tarjeta,
+            id_lista,
+            titulo,
+            descripcion,
+            fecha_vencimiento,
+            posicion,
+            estado_completado,
+            tarjeta_etiqueta (
+              etiqueta (
+                id_etiqueta,
+                nombre,
+                color
+              )
+            ),
+            responsable (
+              id_usuario,
+              usuario (
+                nombre
+              )
+            )
+          `)
           .in('id_lista', listasIds)
           .eq('estado_archivo', false)
           .order('posicion')
@@ -70,16 +91,32 @@ export default async function TableroPage({
     throw tarjetas.error
   }
 
-  const tarjetasIniciales = tarjetas.data ?? []
+  const tarjetasIniciales = (tarjetas.data ?? []).map(tarjeta => ({
+  ...tarjeta,
+
+  etiquetas: tarjeta.tarjeta_etiqueta.flatMap(relacion => {
+    const etiqueta = Array.isArray(relacion.etiqueta)
+      ? relacion.etiqueta[0]
+      : relacion.etiqueta
+
+    return etiqueta ? [etiqueta] : []
+  }),
+
+  responsables: tarjeta.responsable.map(relacion => {
+    const usuario = Array.isArray(relacion.usuario)
+      ? relacion.usuario[0]
+      : relacion.usuario
+
+    return {
+      id_usuario: relacion.id_usuario,
+      nombre: usuario?.nombre ?? 'Usuario'
+    }
+  })
+}))
   const hoy = new Date().toISOString().split('T')[0]
 
   // Identificador que cambia cuando se actualizan las tarjetas
-  const claveTablero = tarjetasIniciales
-    .map(
-      (tarjeta) =>
-        `${tarjeta.id_tarjeta}:${tarjeta.posicion}:${tarjeta.id_lista}`
-    )
-    .join('|')
+  const claveTablero = JSON.stringify(tarjetasIniciales)
 
   return (
     <div className="space-y-6">
@@ -178,16 +215,18 @@ export default async function TableroPage({
 
       {/* Tablero Kanban */}
       {listas.length > 0 && (
-        <TableroKanban
-          key={claveTablero}
-          idTablero={id}
-          listas={listas}
-          tarjetasIniciales={tarjetasIniciales}
-          puedeEditar={puedeEditar}
-          esAdmin={esAdmin}
-          hoy={hoy}
-        />
-      )}
+      <TableroKanban
+        key={claveTablero}
+        idTablero={id}
+        listas={listas}
+        tarjetasIniciales={tarjetasIniciales}
+        puedeEditar={puedeEditar}
+        esAdmin={esAdmin}
+        hoy={hoy}
+        miembros={miembros}
+        etiquetas={etiquetas}
+      />
+    )}
     </div>
   )
 }

@@ -3,6 +3,9 @@ import { connection } from 'next/server'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import { listarEtiquetas } from '../../etiquetas/actions'
+import SelectorResponsables from './responsables'
+import { listarMiembros } from '../../../_acciones/miembros'
+
 import {
   listarEtiquetasTarjeta,
   listarElementos,
@@ -65,12 +68,32 @@ export default async function TarjetaPage({
   const esAdmin = rol === 'administrador'
   const puedeEditar = esAdmin || rol === 'miembro'
 
-  const [etiquetas, asociaciones, elementos, comentarios] = await Promise.all([
-    listarEtiquetas(id),
-    listarEtiquetasTarjeta(idTarjeta),
-    listarElementos(idTarjeta),
-    listarComentarios(idTarjeta)
-  ])
+  const [
+  etiquetas,
+  asociaciones,
+  elementos,
+  comentarios,
+  miembros,
+  consultaResponsables
+] = await Promise.all([
+  listarEtiquetas(id),
+  listarEtiquetasTarjeta(idTarjeta),
+  listarElementos(idTarjeta),
+  listarComentarios(idTarjeta),
+  listarMiembros(id),
+  supabase
+    .from('responsable')
+    .select('id_usuario')
+    .eq('id_tarjeta', idTarjeta)
+])
+
+if (consultaResponsables.error) {
+  throw consultaResponsables.error
+}
+
+const idsResponsables = (
+  consultaResponsables.data ?? []
+).map(responsable => responsable.id_usuario)
 
   const idsAsociados = asociaciones.map((a) => a.id_etiqueta)
   const etiquetasAsociadas = etiquetas.filter((e) => idsAsociados.includes(e.id_etiqueta))
@@ -125,6 +148,14 @@ export default async function TarjetaPage({
                 puedeEditar={puedeEditar}
             />
           </section>
+
+          <SelectorResponsables
+            idTablero={id}
+            idTarjeta={idTarjeta}
+            miembros={miembros}
+            idsResponsables={idsResponsables}
+            puedeEditar={puedeEditar}
+          />
 
           {/* ✮⋆˙ etiquetas */}
           <section className="pt-5 border-t border-slate-100 space-y-3">
