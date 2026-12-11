@@ -121,12 +121,12 @@ export async function archivarTablero(
     .maybeSingle()
 
   if (error || !data) {
-    return { ok: false, mensaje: 'No se pudo archivar el tablero.' }
+    return { ok: false, mensaje: 'No se pudo eliminar el tablero.' }
   }
 
   revalidatePath('/tableros')
 
-  return { ok: true, mensaje: 'Tablero archivado correctamente.' }
+  return { ok: true, mensaje: 'Tablero eliminado correctamente.' }
 }
 
 export async function listarTableros() {
