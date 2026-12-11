@@ -17,8 +17,6 @@
 | EDT y diccionario | [EDT y diccionario](entregables/EDT_y_Diccionario.pdf) |
 | MER y transformación | [MER](entregables/MER.pdf) · [Transformación](entregables/Transformacion_MER.pdf) |
 
-> Copia los PDF en `docs/entregables/` con estos nombres, o ajusta los enlaces a los nombres reales de tus archivos.
-
 ## 3. Equipo y responsabilidades
 
 | Integrante | Rol en el proyecto |
@@ -28,7 +26,6 @@
 | Daniela Franco Ibarra | Bases de datos / QA y documentación / Backend |
 | Laura Sofía Echeverry González | Desarrollo / Frontend |
 
-> Los roles corresponden al EDT inicial. La distribución real del trabajo de desarrollo está en la sección 5.
 
 ## 4. Trazabilidad de issues
 
