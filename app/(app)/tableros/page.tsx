@@ -1,90 +1,60 @@
 
 import { createClient } from '@/utils/supabase/server'
 import { listarTableros } from './actions'
-import Link from 'next/link'
-
-import {
-  FormularioCrear,
-  FormularioRenombrar,
-  FormularioArchivar
-} from './formularios'
+import { listarMiembros } from './[id]/actions'
+import { FormularioCrear } from './formularios'
+import { ListadoTableros } from './listado-tableros'
 
 export default async function TablerosPage() {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
   const tableros = await listarTableros()
 
-  const tablerosConRol = await Promise.all(
+  const tablerosConDatos = await Promise.all(
     tableros.map(async (tablero) => {
-      const { data: rol, error } = await supabase
-        .rpc('board_role', {
-          p_board_id: tablero.id_tablero
-        })
+      const [{ data: rol, error }, miembros] = await Promise.all([
+        supabase.rpc('board_role', {
+          p_board_id: tablero.id_tablero,
+        }),
+        listarMiembros(tablero.id_tablero),
+      ])
 
       return {
         ...tablero,
-        rol: error ? null : rol
+        rol: error ? null : rol,
+        miembros,
       }
     })
   )
 
   return (
-    <main className="mx-auto max-w-5xl space-y-8 p-6">
-      <h1 className="text-3xl font-bold">
-        Mis tableros
-      </h1>
+    <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6">
+      <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#4F46E5]">
+            Espacio de trabajo
+          </p>
 
-      <section className="space-y-4 rounded-lg border p-5">
-        <h2 className="text-xl font-semibold">
-          Crear nuevo tablero
-        </h2>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            Mis tableros
+          </h1>
+
+          <p className="text-sm text-slate-500">
+            Todo el trabajo de tu equipo, de un vistazo.
+          </p>
+        </div>
 
         <FormularioCrear />
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold">
-          Tableros activos
-        </h2>
-
-        {tablerosConRol.length === 0 && (
-          <p>No tienes tableros activos.</p>
-        )}
-
-        <div className="grid gap-4 md:grid-cols-2">
-          {tablerosConRol.map((tablero) => (
-            <article
-              key={tablero.id_tablero}
-              className="space-y-4 rounded-lg border p-5"
-            >
-              <h3 className="text-lg font-bold">
-                <Link
-                  href={`/tableros/${tablero.id_tablero}`}
-                  className="hover:underline text-blue-600"
-                >
-                  {tablero.nombre}
-                </Link>
-              </h3>
-
-              <p className="text-sm text-gray-500">
-                Rol: {tablero.rol ?? 'No disponible'}
-              </p>
-
-              {tablero.rol === 'administrador' && (
-                <div className="space-y-4 border-t pt-4">
-                  <FormularioRenombrar
-                    id={tablero.id_tablero}
-                    nombre={tablero.nombre}
-                  />
-
-                  <FormularioArchivar
-                    id={tablero.id_tablero}
-                  />
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
+      <ListadoTableros
+        tableros={tablerosConDatos}
+        idUsuarioActual={user?.id ?? ''}
+      />
     </main>
   )
 }

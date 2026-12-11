@@ -505,3 +505,127 @@ export async function crearTarjetaRapida(
     return { ok: false, mensaje: 'No se pudo crear la tarjeta.' }
   }
 }
+
+
+/**
+ * Mover o reordenar una tarjeta dentro de un tablero.
+ * Valida permisos, pertenencia de las listas y límite WIP.
+ */
+export async function moverTarjeta(datos: {
+  idTablero: string
+  idTarjeta: string
+  idListaDestino: string
+  nuevaPosicion: number
+}): Promise<Resultado> {
+  const { idTablero, idTarjeta, idListaDestino, nuevaPosicion } = datos
+
+  if (
+    !idTablero ||
+    !idTarjeta ||
+    !idListaDestino ||
+    !Number.isFinite(nuevaPosicion) ||
+    nuevaPosicion < 0
+  ) {
+    return { ok: false, mensaje: 'Datos de movimiento no válidos.' }
+  }
+
+  try {
+    const supabase = await verificarEditor(idTablero)
+
+    // 1. Consultar la tarjeta y verificar que no esté archivada.
+    const { data: tarjeta, error: errorTarjeta } = await supabase
+      .from('tarjeta')
+      .select('id_tarjeta, id_lista')
+      .eq('id_tarjeta', idTarjeta)
+      .eq('estado_archivo', false)
+      .maybeSingle()
+
+    if (errorTarjeta) throw errorTarjeta
+
+    if (!tarjeta) {
+      return { ok: false, mensaje: 'La tarjeta no existe o está archivada.' }
+    }
+
+    // 2. Verificar que las listas de origen y destino
+    // pertenezcan al tablero y estén activas.
+    const idsListas = [...new Set([tarjeta.id_lista, idListaDestino])]
+
+    const { data: listas, error: errorListas } = await supabase
+      .from('lista')
+      .select('id_lista, wip_limite')
+      .eq('id_tablero', idTablero)
+      .eq('estado', 'activo')
+      .in('id_lista', idsListas)
+
+    if (errorListas) throw errorListas
+
+    const listaOrigen = listas?.find(
+      (lista) => lista.id_lista === tarjeta.id_lista
+    )
+
+    const listaDestino = listas?.find(
+      (lista) => lista.id_lista === idListaDestino
+    )
+
+    if (!listaOrigen || !listaDestino) {
+      return {
+        ok: false,
+        mensaje: 'La lista de origen o destino no pertenece a este tablero o no está activa.'
+      }
+    }
+
+    // 3. Validar WIP solamente cuando cambia de lista.
+    if (tarjeta.id_lista !== idListaDestino && listaDestino.wip_limite !== null) {
+      const { count, error: errorConteo } = await supabase
+        .from('tarjeta')
+        .select('id_tarjeta', { count: 'exact', head: true })
+        .eq('id_lista', idListaDestino)
+        .eq('estado_archivo', false)
+
+      if (errorConteo) throw errorConteo
+
+      if ((count ?? 0) >= listaDestino.wip_limite) {
+        return {
+          ok: false,
+          mensaje: `Se alcanzó el límite WIP máximo (${listaDestino.wip_limite}) de esta lista.`
+        }
+      }
+    }
+
+    // 4. Actualizar lista y posición.
+    const { data: actualizada, error: errorActualizacion } = await supabase
+      .from('tarjeta')
+      .update({
+        id_lista: idListaDestino,
+        posicion: nuevaPosicion
+      })
+      .eq('id_tarjeta', idTarjeta)
+      .eq('estado_archivo', false)
+      .select('id_tarjeta')
+      .maybeSingle()
+
+    if (errorActualizacion) throw errorActualizacion
+
+    if (!actualizada) {
+      return {
+        ok: false,
+        mensaje: 'No se pudo actualizar la tarjeta.'
+      }
+    }
+
+    revalidatePath(`/tableros/${idTablero}`)
+
+    return {
+      ok: true,
+      mensaje: 'Tarjeta movida correctamente.'
+    }
+
+  } catch (error) {
+    console.error('Error al mover tarjeta:', error)
+
+    return {
+      ok: false,
+      mensaje: 'No se pudo mover la tarjeta. Verifica los permisos e inténtalo nuevamente.'
+    }
+  }
+}
