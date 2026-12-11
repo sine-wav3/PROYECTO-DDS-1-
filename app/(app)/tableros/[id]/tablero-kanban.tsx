@@ -1,6 +1,8 @@
 
 "use client"
 
+import FiltrosTablero from './filtros'
+
 import {
   useRef,
   useState,
@@ -45,6 +47,17 @@ type Lista = {
   wip_limite: number | null
 }
 
+type Etiqueta = {
+  id_etiqueta: string
+  nombre: string
+  color: string
+}
+
+type Responsable = {
+  id_usuario: string
+  nombre: string
+}
+
 type Tarjeta = {
   id_tarjeta: string
   id_lista: string
@@ -53,6 +66,8 @@ type Tarjeta = {
   fecha_vencimiento: string | null
   posicion: number
   estado_completado: boolean
+  etiquetas: Etiqueta[]
+  responsables: Responsable[]
 }
 
 type Props = {
@@ -62,11 +77,58 @@ type Props = {
   puedeEditar: boolean
   esAdmin: boolean
   hoy: string
+  miembros: {
+    id_usuario: string
+    nombre: string
+  }[]
+  etiquetas: Etiqueta[]
 }
 
 const suscripcionVacia = () => () => {}
 const obtenerSnapshotCliente = () => true
 const obtenerSnapshotServidor = () => false
+
+function obtenerIniciales(nombre: string) {
+  return nombre
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(palabra => palabra.charAt(0))
+    .join('')
+    .toUpperCase()
+}
+
+function obtenerColorTexto(color: string) {
+  const hexadecimal = color.replace('#', '')
+
+  const rojo = parseInt(hexadecimal.substring(0, 2), 16)
+  const verde = parseInt(hexadecimal.substring(2, 4), 16)
+  const azul = parseInt(hexadecimal.substring(4, 6), 16)
+
+  const luminosidad =
+    (rojo * 299 + verde * 587 + azul * 114) / 1000
+
+  return luminosidad > 150 ? '#1E293B' : '#FFFFFF'
+}
+
+function obtenerColorAvatar(idUsuario: string) {
+  const colores = [
+    'bg-indigo-100 text-indigo-700',
+    'bg-emerald-100 text-emerald-700',
+    'bg-amber-100 text-amber-700',
+    'bg-rose-100 text-rose-700',
+    'bg-sky-100 text-sky-700',
+    'bg-violet-100 text-violet-700'
+  ]
+
+  let suma = 0
+
+  for (let i = 0; i < idUsuario.length; i++) {
+    suma += idUsuario.charCodeAt(i)
+  }
+
+  return colores[suma % colores.length]
+}
 
 function TarjetaArrastrable({
   tarjeta,
@@ -134,6 +196,27 @@ function TarjetaArrastrable({
           href={`/tableros/${idTablero}/tarjetas/${tarjeta.id_tarjeta}`}
           className="min-w-0 flex-1"
         >
+          {/* Etiquetas de la tarjeta */}
+          {tarjeta.etiquetas.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {tarjeta.etiquetas.map(etiqueta => (
+                <span
+                  key={etiqueta.id_etiqueta}
+                  title={etiqueta.nombre}
+                  className="inline-flex items-center rounded-md
+                            px-2 py-0.5 text-[10px] font-semibold
+                            uppercase tracking-wide"
+                  style={{
+                    backgroundColor: etiqueta.color,
+                    color: obtenerColorTexto(etiqueta.color)
+                  }}
+                >
+                  {etiqueta.nombre}
+                </span>
+              ))}
+            </div>
+          )}
+
           <p className="text-sm font-semibold text-slate-900 leading-snug">
             {tarjeta.titulo}
           </p>
@@ -158,6 +241,48 @@ function TarjetaArrastrable({
                 📅 {tarjeta.fecha_vencimiento}
                 {estaVencida && " · Vencida"}
               </span>
+            </div>
+          )}
+
+          {/* Responsables de la tarjeta */}
+          {tarjeta.responsables.length > 0 && (
+            <div className="flex items-center justify-end mt-3">
+
+              <div className="flex -space-x-2">
+
+                {tarjeta.responsables.slice(0, 4).map(responsable => (
+                  <span
+                    key={responsable.id_usuario}
+                    title={responsable.nombre}
+                    aria-label={responsable.nombre}
+                    className={`
+                      flex h-7 w-7 items-center justify-center
+                      rounded-full border-2 border-white
+                      text-[10px] font-bold
+                      ${obtenerColorAvatar(responsable.id_usuario)}
+                    `}
+                  >
+                    {obtenerIniciales(responsable.nombre)}
+                  </span>
+                ))}
+
+                {tarjeta.responsables.length > 4 && (
+                  <span
+                    title={tarjeta.responsables
+                      .slice(4)
+                      .map(responsable => responsable.nombre)
+                      .join(', ')}
+                    className="flex h-7 w-7 items-center justify-center
+                              rounded-full border-2 border-white
+                              bg-slate-200 text-slate-600
+                              text-[10px] font-bold"
+                  >
+                    +{tarjeta.responsables.length - 4}
+                  </span>
+                )}
+
+              </div>
+
             </div>
           )}
         </Link>
@@ -200,6 +325,8 @@ export default function TableroKanban({
   puedeEditar,
   esAdmin,
   hoy,
+  miembros,
+  etiquetas,
 }: Props) {
   const montado = useSyncExternalStore(
     suscripcionVacia,
@@ -209,6 +336,21 @@ export default function TableroKanban({
 
   const [tarjetas, setTarjetas] = useState(tarjetasIniciales)
   const [arrastrando, setArrastrando] = useState<string | null>(null)
+
+  const [idsFiltrados, setIdsFiltrados] =
+    useState<string[] | null>(null)
+
+  const [filtroActivo, setFiltroActivo] =
+    useState(false)
+
+  const [moviendo, setMoviendo] =
+    useState(false)
+
+  const tarjetasVisibles = idsFiltrados === null
+    ? tarjetas
+    : tarjetas.filter(tarjeta =>
+        idsFiltrados.includes(tarjeta.id_tarjeta)
+      )
 
   const copiaInicialRef = useRef<Tarjeta[] | null>(null)
 
@@ -252,7 +394,7 @@ export default function TableroKanban({
     const copiaAnterior = copiaInicialRef.current ?? tarjetas
     copiaInicialRef.current = null
 
-    if (!over || !puedeEditar) return
+    if (!over || !puedeEditar || filtroActivo || moviendo) return
 
     const idTarjeta = String(active.id)
     const idSobre = String(over.id)
@@ -345,6 +487,7 @@ export default function TableroKanban({
     if (!cambioReal) return
 
     setTarjetas(estadoOptimista)
+    setMoviendo(true)
 
     try {
       const resultado = await moverTarjeta({
@@ -364,6 +507,8 @@ export default function TableroKanban({
     } catch {
       setTarjetas(copiaAnterior)
       toast.error("No se pudo mover la tarjeta.")
+    } finally {
+      setMoviendo(false)
     }
   }
 
@@ -394,6 +539,18 @@ export default function TableroKanban({
   }
 
   return (
+  <div className="space-y-4">
+
+    <FiltrosTablero
+      idTablero={idTablero}
+      miembros={miembros}
+      etiquetas={etiquetas}
+      onResultados={setIdsFiltrados}
+      onFiltroActivo={setFiltroActivo}
+      versionTarjetas={JSON.stringify(tarjetas)}
+      deshabilitado={arrastrando !== null || moviendo}
+    />
+
     <DndContext
       sensors={sensores}
       collisionDetection={closestCorners}
@@ -404,11 +561,14 @@ export default function TableroKanban({
     >
       <div className="flex items-start gap-4 overflow-x-auto pb-6 min-h-[65vh]">
         {listas.map((lista) => {
-          const tarjetasLista = tarjetas
+          const tarjetasLista = tarjetasVisibles
             .filter((t) => t.id_lista === lista.id_lista)
             .sort((a, b) => a.posicion - b.posicion)
 
-          const totalTarjetas = tarjetasLista.length
+          // El WIP siempre utiliza todas las tarjetas
+          const totalTarjetas = tarjetas.filter(
+            t => t.id_lista === lista.id_lista
+          ).length
           const tieneWip = lista.wip_limite !== null
 
           const wipLleno =
@@ -516,13 +676,22 @@ export default function TableroKanban({
                 strategy={verticalListSortingStrategy}
               >
                 <ColumnaDroppable id={lista.id_lista}>
+
+                  {filtroActivo && tarjetasLista.length === 0 && (
+                    <p className="rounded-lg border border-dashed
+                                  border-slate-300 p-4 text-center
+                                  text-xs text-slate-400">
+                      Sin tarjetas coincidentes
+                    </p>
+                  )}
+
                   {tarjetasLista.map((tarjeta) => (
                     <TarjetaArrastrable
                       key={tarjeta.id_tarjeta}
                       tarjeta={tarjeta}
                       idTablero={idTablero}
                       hoy={hoy}
-                      puedeEditar={puedeEditar}
+                      puedeEditar={puedeEditar && !filtroActivo && !moviendo}
                     />
                   ))}
                 </ColumnaDroppable>
@@ -550,5 +719,6 @@ export default function TableroKanban({
         {esAdmin && <ModalCrearLista idTablero={idTablero} />}
       </div>
     </DndContext>
+  </div>
   )
 }
