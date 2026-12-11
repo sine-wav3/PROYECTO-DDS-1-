@@ -4,7 +4,7 @@ Proyecto final de **Desarrollo de Software 1 (750009C)**, Universidad del Valle,
 
 Aplicación web para que grupos de trabajo organicen tareas con tableros, listas y tarjetas, con roles y permisos validados en el servidor.
 
-**URL de la aplicación desplegada:** [PEGAR AQUÍ LA URL DE VERCEL]
+**URL de la aplicación desplegada:** avantask.vercel.app
 
 ## Equipo
 
