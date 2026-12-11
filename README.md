@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Plataforma web de gestión de tareas con tableros Kanban
 
-## Getting Started
+Proyecto final de **Desarrollo de Software 1 (750009C)**, Universidad del Valle, sede Tuluá.
 
-First, run the development server:
+Aplicación web para que grupos de trabajo organicen tareas con tableros, listas y tarjetas, con roles y permisos validados en el servidor.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+**URL de la aplicación desplegada:** [PEGAR AQUÍ LA URL DE VERCEL]
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Equipo
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Integrante | Rol |
+|---|---|
+| Santiago Serrano Morales | Director del proyecto / Frontend |
+| Nicolás Cardona García | Backend |
+| Daniela Franco Ibarra | Analista de requisitos / Backend / QA y documentación |
+| Laura Sofía Echeverry González | Frontend |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Tecnologías
 
-## Learn More
+| Capa | Tecnología |
+|---|---|
+| Frontend y backend | Next.js (App Router, Server Actions) con TypeScript |
+| Base de datos | PostgreSQL en Supabase |
+| Autenticación | Supabase Auth (contraseñas cifradas) |
+| Despliegue | Vercel |
 
-To learn more about Next.js, take a look at the following resources:
+La justificación completa está en [docs/02-arquitectura.md](docs/02-arquitectura.md).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Instalación local
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Clona el repositorio e instala dependencias:
+   ```bash
+   git clone [URL DEL REPOSITORIO]
+   cd nextjs-mipagina
+   npm install
+   ```
+2. Crea un archivo `.env.local` en la raíz con:
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=TU_URL_DE_SUPABASE
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=TU_CLAVE_PUBLICA
+   ```
+3. En el SQL Editor de Supabase, ejecuta los scripts de la carpeta `supabase/`.
+4. Inicia el servidor: `npm run dev` y abre http://localhost:3000.
 
-## Deploy on Vercel
+## Documentación
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Todo está en la carpeta [docs/](docs/README.md): requisitos, arquitectura, base de datos, pruebas, manual de usuario y despliegue.
