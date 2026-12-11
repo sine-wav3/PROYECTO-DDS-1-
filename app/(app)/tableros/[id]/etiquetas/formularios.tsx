@@ -1,4 +1,5 @@
 
+
 'use client'
 
 import { useActionState } from 'react'
@@ -20,25 +21,31 @@ type Etiqueta = {
   color: string
 }
 
+// Mensajes de respuesta
 function Mensaje({
   estado
 }: {
   estado: typeof estadoInicial
 }) {
+  if (!estado.mensaje) return null
+
   return (
     <p
       role="status"
-      className={
-        estado.ok ? 'text-green-600' : 'text-red-600'
-      }
+      className={`text-xs font-medium ${
+        estado.ok ? 'text-emerald-600' : 'text-red-600'
+      }`}
     >
       {estado.mensaje}
     </p>
   )
 }
 
-// formulario crear
+// Estilos compartidos para los selectores de color
+const estiloColor =
+  "h-12 w-20 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white p-1 transition-colors hover:border-[#4F46E5] [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-lg [&::-webkit-color-swatch]:border-0"
 
+// Formulario crear etiqueta
 export function FormularioCrearEtiqueta({
   idTablero
 }: {
@@ -51,7 +58,7 @@ export function FormularioCrearEtiqueta({
   )
 
   return (
-    <form action={accion} className="space-y-3">
+    <form action={accion} className="space-y-4">
 
       <input
         type="hidden"
@@ -59,29 +66,57 @@ export function FormularioCrearEtiqueta({
         value={idTablero}
       />
 
-      <input
-        type="text"
-        name="nombre"
-        placeholder="Nombre de la etiqueta"
-        maxLength={40}
-        required
-        className="rounded border p-2"
-      />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
 
-      <input
-        type="color"
-        name="color"
-        aria-label="Color de la etiqueta"
-        defaultValue="#2563eb"
-        className="h-10 w-14"
-      />
+        {/* Nombre */}
+        <div className="min-w-0 flex-1">
+          <label
+            htmlFor="nombre-nueva-etiqueta"
+            className="mb-1.5 block text-xs font-semibold text-slate-700"
+          >
+            Nombre de la etiqueta
+          </label>
 
-      <button
-        disabled={pendiente}
-        className="rounded bg-blue-600 px-4 py-2 text-white"
-      >
-        {pendiente ? 'Creando...' : 'Crear etiqueta'}
-      </button>
+          <input
+            id="nombre-nueva-etiqueta"
+            type="text"
+            name="nombre"
+            placeholder="Ej. Urgente, Diseño, Pendiente..."
+            maxLength={40}
+            required
+            className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+
+        {/* Color */}
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="color-nueva-etiqueta"
+            className="text-xs font-semibold text-slate-700"
+          >
+            Color
+          </label>
+
+          <input
+            id="color-nueva-etiqueta"
+            type="color"
+            name="color"
+            aria-label="Color de la etiqueta"
+            defaultValue="#4F46E5"
+            className={estiloColor}
+          />
+        </div>
+
+        {/* Botón */}
+        <button
+          type="submit"
+          disabled={pendiente}
+          className="h-12 shrink-0 rounded-xl bg-[#4F46E5] px-6 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {pendiente ? 'Creando...' : 'Crear etiqueta'}
+        </button>
+
+      </div>
 
       <Mensaje estado={estado} />
 
@@ -89,8 +124,7 @@ export function FormularioCrearEtiqueta({
   )
 }
 
-// formulario editar
-
+// Formulario editar etiqueta
 export function FormularioEditarEtiqueta({
   idTablero,
   etiqueta
@@ -119,29 +153,49 @@ export function FormularioEditarEtiqueta({
         value={etiqueta.id_etiqueta}
       />
 
-      <input
-        type="text"
-        name="nombre"
-        defaultValue={etiqueta.nombre}
-        maxLength={40}
-        required
-        className="rounded border p-2"
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
 
-      <input
-        type="color"
-        name="color"
-        aria-label="Color de la etiqueta"
-        defaultValue={etiqueta.color}
-        className="h-10 w-14"
-      />
+        {/* Nombre */}
+        <div className="min-w-0 flex-1">
+          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+            Nombre
+          </label>
 
-      <button
-        disabled={pendiente}
-        className="rounded bg-blue-600 px-3 py-2 text-white"
-      >
-        {pendiente ? 'Guardando...' : 'Editar'}
-      </button>
+          <input
+            type="text"
+            name="nombre"
+            defaultValue={etiqueta.nombre}
+            maxLength={40}
+            required
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition-all focus:border-[#4F46E5] focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+
+        {/* Color */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-semibold text-slate-700">
+            Color
+          </label>
+
+          <input
+            type="color"
+            name="color"
+            aria-label="Color de la etiqueta"
+            defaultValue={etiqueta.color}
+            className={estiloColor}
+          />
+        </div>
+
+        {/* Botón */}
+        <button
+          type="submit"
+          disabled={pendiente}
+          className="h-11 shrink-0 rounded-xl bg-[#4F46E5] px-5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {pendiente ? 'Guardando...' : 'Guardar cambios'}
+        </button>
+
+      </div>
 
       <Mensaje estado={estado} />
 
@@ -149,8 +203,7 @@ export function FormularioEditarEtiqueta({
   )
 }
 
-// formulario eliminar
-
+// Formulario eliminar etiqueta
 export function FormularioEliminarEtiqueta({
   idTablero,
   idEtiqueta
@@ -172,6 +225,7 @@ export function FormularioEliminarEtiqueta({
           e.preventDefault()
         }
       }}
+      className="flex flex-col items-end gap-2"
     >
 
       <input
@@ -187,10 +241,11 @@ export function FormularioEliminarEtiqueta({
       />
 
       <button
+        type="submit"
         disabled={pendiente}
-        className="rounded bg-red-600 px-3 py-2 text-white"
+        className="rounded-xl border border-red-100 bg-red-50 px-4 py-2 text-xs font-semibold text-red-600 transition-colors hover:border-red-200 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {pendiente ? 'Eliminando...' : 'Eliminar'}
+        {pendiente ? 'Eliminando...' : 'Eliminar etiqueta'}
       </button>
 
       <Mensaje estado={estado} />
