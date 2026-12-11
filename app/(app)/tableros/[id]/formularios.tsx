@@ -4,6 +4,7 @@ import React, { useActionState, useState } from 'react'
 import { Modal } from '@/app/components/ui/modal'
 import { Button } from '@/app/components/ui/button'
 import { Input } from '@/app/components/ui/input'
+import { useRouter } from 'next/navigation'
 import {
     crearLista,
     renombrarLista,
@@ -208,7 +209,25 @@ export function ModalCrearTarjeta({
     bloqueadoPorWip: boolean
 }) {
     const [abierto, setAbierto] = useState(false)
-    const [estado, accion, pendiente] = useActionState(crearTarjetaRapida, estadoInicial)
+    const router = useRouter()
+
+    const accionConRefresh = async (
+      prevState: typeof estadoInicial,
+      formData: FormData
+    ) => {
+      const resultado = await crearTarjetaRapida(prevState, formData)
+
+      if (resultado.ok) {
+        router.refresh()
+      }
+
+      return resultado
+    }
+
+    const [estado, accion, pendiente] = useActionState(
+      accionConRefresh,
+      estadoInicial
+    )
 
     return (
         <>

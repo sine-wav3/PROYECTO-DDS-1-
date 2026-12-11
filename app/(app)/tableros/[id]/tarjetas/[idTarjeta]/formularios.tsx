@@ -1,3 +1,4 @@
+
 'use client'
 
 import React, { useActionState } from 'react'
@@ -181,7 +182,7 @@ export function FormularioDesasociarEtiqueta({
     idTarjeta: string
     idEtiqueta: string
 }) {
-    const [_, accion, pendiente] = useActionState(desasociarEtiqueta, estadoInicial)
+    const [, accion, pendiente] = useActionState(desasociarEtiqueta, estadoInicial)
 
     return (
         <form action={accion} className="inline">
@@ -244,9 +245,9 @@ export function FormulariosElemento({
     elemento: Elemento
     puedeEditar: boolean
 }) {
-    const [_, accionCambiar, pendienteCambiar] = useActionState(cambiarEstadoElemento, estadoInicial)
-    const [__, accionEditar, pendienteEditar] = useActionState(editarElemento, estadoInicial)
-    const [___, accionEliminar, pendienteEliminar] = useActionState(eliminarElemento, estadoInicial)
+    const [, accionCambiar, pendienteCambiar] = useActionState(cambiarEstadoElemento, estadoInicial)
+    const [, accionEditar, pendienteEditar] = useActionState(editarElemento, estadoInicial)
+    const [, accionEliminar, pendienteEliminar] = useActionState(eliminarElemento, estadoInicial)
 
     const completado = elemento.estado === 'completado'
 
@@ -347,7 +348,7 @@ export function SeccionComentarios({
     esAdmin: boolean
 }) {
     const [estado, accion, pendiente] = useActionState(crearComentario, estadoInicial)
-    const [_, accionEliminar, pendienteEliminar] = useActionState(eliminarComentario, estadoInicial)
+    const [, accionEliminar, pendienteEliminar] = useActionState(eliminarComentario, estadoInicial)
 
     return (
         <div className="space-y-4">
