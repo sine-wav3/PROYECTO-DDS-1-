@@ -366,13 +366,13 @@ export function FormularioArchivar({
             d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14M10 11v5m4-5v5"
           />
         </svg>
-        Archivar
+        Eliminar
       </button>
 
       {abierto && (
         <Modal
-          titulo="Archivar tablero"
-          descripcion="El tablero dejará de aparecer entre tus tableros activos."
+          titulo="Eliminar tablero"
+          descripcion="El tablero sera eliminado de tu lista de tableros."
           cerrar={() => setAbierto(false)}
         >
           <form action={accion} className="space-y-4">
@@ -384,8 +384,8 @@ export function FormularioArchivar({
 
             <div className="rounded-lg bg-red-50 p-4">
               <p className="text-sm text-red-700">
-                ¿Estás seguro de que deseas archivar este tablero?
-                Podrás conservar su información en el sistema.
+                ¿Estás seguro de que deseas Eliminar este tablero?
+                No se podra recuperar desde la aplicación.
               </p>
             </div>
 
@@ -405,7 +405,7 @@ export function FormularioArchivar({
                 disabled={pendiente}
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {pendiente ? 'Archivando...' : 'Sí, archivar'}
+                {pendiente ? 'Eliminando...' : 'Sí, eliminar'}
               </button>
             </div>
           </form>
